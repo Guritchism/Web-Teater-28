@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800" fill="none">
+  <rect width="600" height="800" fill="#141414" />
+  <rect x="0.5" y="0.5" width="599" height="799" stroke="#20252B" />
+  <circle cx="300" cy="300" r="88" stroke="#2D333B" stroke-width="2" />
+  <path d="M148 640C156 516 218 456 300 456C382 456 444 516 452 640" stroke="#2D333B" stroke-width="2" />
+  <line x1="252" y1="712" x2="348" y2="712" stroke="#20252B" stroke-width="1" />
+  <text x="300" y="746" text-anchor="middle" fill="#4B4E5A" font-family="system-ui, -apple-system, sans-serif" font-size="14" letter-spacing="4">TEATER 28</text>
+</svg>
