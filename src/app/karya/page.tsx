@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { getProductions } from "@/lib/queries/public";
 import { getYouTubePlaylistVideos } from "@/lib/services/youtube";
 import { PublicShell } from "@/components/layout/PublicShell";
@@ -13,6 +14,7 @@ export const metadata: Metadata = {
 };
 
 async function KaryaDynamicContent() {
+  await connection();
   const [productions, youtubeFeed] = await Promise.all([
     getProductions({ limit: 50 }),
     getYouTubePlaylistVideos(),

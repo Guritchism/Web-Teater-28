@@ -86,10 +86,10 @@ function HeaderContent({
       <header
         className={`fixed top-0 inset-x-0 z-[3000] h-[64px] lg:h-[72px] transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isDrawerOpen
-            ? "bg-canvas border-b border-border-subtle"
+            ? "bg-canvas"
             : isScrolled
-              ? "bg-canvas/95 border-b border-border-subtle"
-              : "bg-gradient-to-b from-canvas/80 via-canvas/30 to-transparent"
+              ? "bg-canvas/25 backdrop-blur-lg"
+              : "bg-gradient-to-b from-canvas/60 via-canvas/15 to-transparent"
         }`}
       >
         <div className="editorial-container h-full flex items-center justify-between gap-4">

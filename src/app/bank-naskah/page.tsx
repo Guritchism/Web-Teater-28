@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { getScriptBankCatalog } from "@/lib/services/google-drive";
 import { PublicShell } from "@/components/layout/PublicShell";
 import { ScriptBankCatalog } from "@/components/public/ScriptBankCatalog";
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
 };
 
 async function ScriptBankContent() {
+  await connection();
   const result = await getScriptBankCatalog();
   return <ScriptBankCatalog result={result} />;
 }

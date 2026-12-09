@@ -103,6 +103,7 @@ Buka [http://localhost:3000](http://localhost:3000) untuk halaman publik, atau [
 | `SMTP_USER` | Opsional | Username SMTP | `username-smtp` |
 | `SMTP_PASS` | Opsional | Kata sandi atau API password SMTP | `secret-pass` |
 | `EMAIL_FROM` / `SMTP_FROM` | Opsional | Alamat pengirim email e-tiket | `"UKM Teater 28 Unsil <ukmteater28@unsil.ac.id>"` |
+| `CRON_SECRET` | Opsional | Token rahasia Bearer untuk cron harian 24 jam (`/api/cron/sync`) di Vercel | `acak-minimal-32-karakter` |
 
 ---
 

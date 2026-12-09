@@ -222,127 +222,114 @@ async function fetchScriptBankUncached(
   apiKey: string
 ): Promise<ScriptBankResult> {
   const defaultCategories = buildEmptyCategories();
+  const safeRootId = escapeDriveQueryValue(rootFolderId);
+  const folderQuery = `'${safeRootId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`;
+  const subfolders = await listDriveFiles(folderQuery, "id,name", apiKey, "name");
 
-  try {
-    const safeRootId = escapeDriveQueryValue(rootFolderId);
-    const folderQuery = `'${safeRootId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`;
-    const subfolders = await listDriveFiles(folderQuery, "id,name", apiKey, "name");
-
-    const folderMap = new Map<ScriptCategoryKey, string>();
-    for (const folder of subfolders) {
-      if (!folder.id || !folder.name) continue;
-      const matched = matchCategoryFolder(folder.name);
-      if (matched && !folderMap.has(matched.key)) {
-        folderMap.set(matched.key, folder.id);
-      }
+  const folderMap = new Map<ScriptCategoryKey, string>();
+  for (const folder of subfolders) {
+    if (!folder.id || !folder.name) continue;
+    const matched = matchCategoryFolder(folder.name);
+    if (matched && !folderMap.has(matched.key)) {
+      folderMap.set(matched.key, folder.id);
     }
+  }
 
-    if (folderMap.size === 0) {
-      return {
-        status: "empty",
-        message:
-          "Subfolder kategori Bank Naskah (Naskah Monolog, Naskah Drama, Naskah Cerpen, Naskah Puisi) belum ditemukan di dalam folder Google Drive yang ditautkan.",
-        scripts: [],
-        categories: defaultCategories,
-        fetchedAt: new Date().toISOString(),
-      };
-    }
+  if (folderMap.size === 0) {
+    return {
+      status: "empty",
+      message:
+        "Subfolder kategori Bank Naskah (Naskah Monolog, Naskah Drama, Naskah Cerpen, Naskah Puisi) belum ditemukan di dalam folder Google Drive yang ditautkan.",
+      scripts: [],
+      categories: defaultCategories,
+      fetchedAt: new Date().toISOString(),
+    };
+  }
 
-    const perCategoryResults = await Promise.all(
-      SCRIPT_CATEGORIES.map(async (cat) => {
-        const folderId = folderMap.get(cat.key) ?? null;
-        if (!folderId) {
-          return {
-            summary: {
-              key: cat.key,
-              label: cat.label,
-              folderId: null,
-              count: 0,
-            } satisfies ScriptCategorySummary,
-            items: [] as ScriptFileItem[],
-          };
-        }
-
-        const safeFolderId = escapeDriveQueryValue(folderId);
-        const pdfQuery = `'${safeFolderId}' in parents and mimeType = 'application/pdf' and trashed = false`;
-        const files = await listDriveFiles(
-          pdfQuery,
-          "id,name,size,modifiedTime",
-          apiKey,
-          "name"
-        );
-
-        const items: ScriptFileItem[] = [];
-        for (const file of files) {
-          if (!file.id || !file.name) continue;
-          const parsed = parseScriptFileName(file.name);
-          const numericSize =
-            typeof file.size === "string" && /^\d+$/.test(file.size)
-              ? Number(file.size)
-              : null;
-
-          items.push({
-            id: file.id,
-            fileName: file.name,
-            title: parsed.title,
-            author: parsed.author,
-            year: parsed.year,
-            categoryKey: cat.key,
-            categoryLabel: cat.label,
-            sizeBytes: numericSize,
-            modifiedTime: file.modifiedTime ?? null,
-            previewUrl: `https://drive.google.com/file/d/${file.id}/preview`,
-            downloadUrl: `https://drive.google.com/uc?export=download&id=${file.id}`,
-            viewUrl: `https://drive.google.com/file/d/${file.id}/view`,
-          });
-        }
-
+  const perCategoryResults = await Promise.all(
+    SCRIPT_CATEGORIES.map(async (cat) => {
+      const folderId = folderMap.get(cat.key) ?? null;
+      if (!folderId) {
         return {
           summary: {
             key: cat.key,
             label: cat.label,
-            folderId,
-            count: items.length,
+            folderId: null,
+            count: 0,
           } satisfies ScriptCategorySummary,
-          items,
+          items: [] as ScriptFileItem[],
         };
-      })
-    );
+      }
 
-    const categories = perCategoryResults.map((entry) => entry.summary);
-    const scripts = perCategoryResults
-      .flatMap((entry) => entry.items)
-      .sort((a, b) => a.title.localeCompare(b.title, "id"));
+      const safeFolderId = escapeDriveQueryValue(folderId);
+      const pdfQuery = `'${safeFolderId}' in parents and mimeType = 'application/pdf' and trashed = false`;
+      const files = await listDriveFiles(
+        pdfQuery,
+        "id,name,size,modifiedTime",
+        apiKey,
+        "name"
+      );
 
-    if (scripts.length === 0) {
+      const items: ScriptFileItem[] = [];
+      for (const file of files) {
+        if (!file.id || !file.name) continue;
+        const parsed = parseScriptFileName(file.name);
+        const numericSize =
+          typeof file.size === "string" && /^\d+$/.test(file.size)
+            ? Number(file.size)
+            : null;
+
+        items.push({
+          id: file.id,
+          fileName: file.name,
+          title: parsed.title,
+          author: parsed.author,
+          year: parsed.year,
+          categoryKey: cat.key,
+          categoryLabel: cat.label,
+          sizeBytes: numericSize,
+          modifiedTime: file.modifiedTime ?? null,
+          previewUrl: `https://drive.google.com/file/d/${file.id}/preview`,
+          downloadUrl: `https://drive.google.com/uc?export=download&id=${file.id}`,
+          viewUrl: `https://drive.google.com/file/d/${file.id}/view`,
+        });
+      }
+
       return {
-        status: "empty",
-        message:
-          "Folder Bank Naskah terhubung, namun belum ada berkas PDF di dalam keempat kategori.",
-        scripts: [],
-        categories,
-        fetchedAt: new Date().toISOString(),
+        summary: {
+          key: cat.key,
+          label: cat.label,
+          folderId,
+          count: items.length,
+        } satisfies ScriptCategorySummary,
+        items,
       };
-    }
+    })
+  );
 
+  const categories = perCategoryResults.map((entry) => entry.summary);
+  const scripts = perCategoryResults
+    .flatMap((entry) => entry.items)
+    .sort((a, b) => a.title.localeCompare(b.title, "id"));
+
+  if (scripts.length === 0) {
     return {
-      status: "ok",
-      message: null,
-      scripts,
+      status: "empty",
+      message:
+        "Folder Bank Naskah terhubung, namun belum ada berkas PDF di dalam keempat kategori.",
+      scripts: [],
       categories,
       fetchedAt: new Date().toISOString(),
     };
-  } catch (err) {
-    const detail =
-      err instanceof Error ? err.message : "Kesalahan jaringan Google Drive API.";
-    return {
-      status: "error",
-      message: `Gagal menyinkronkan Bank Naskah dari Google Drive: ${detail}`,
-      scripts: [],
-      categories: defaultCategories,
-      fetchedAt: null,
-    };
   }
+
+  return {
+    status: "ok",
+    message: null,
+    scripts,
+    categories,
+    fetchedAt: new Date().toISOString(),
+  };
 }
 
 const getCachedScriptBank = unstable_cache(
@@ -350,14 +337,14 @@ const getCachedScriptBank = unstable_cache(
   ["bank-naskah-drive-catalog"],
   {
     tags: [BANK_NASKAH_CACHE_TAG],
-    revalidate: 3600,
+    revalidate: 86400,
   }
 );
 
 /**
  * Mengambil katalog naskah PDF dari Google Drive API v3 untuk 4 kategori baku.
  * - Prioritas Folder ID: `overrideFolderId` -> `app_settings.drive_root_folder_id` -> `GOOGLE_DRIVE_ROOT_FOLDER_ID`
- * - Di-cache 1 jam dengan tag `'bank-naskah'` agar bisa direvalidasi dari `/admin`.
+ * - Di-cache 24 jam dengan tag `'bank-naskah'` (diperbarui otomatis harian atau manual dari `/admin`).
  */
 export async function getScriptBankCatalog(
   overrideFolderId?: string
@@ -397,5 +384,17 @@ export async function getScriptBankCatalog(
     };
   }
 
-  return getCachedScriptBank(rootFolderId, apiKey);
+  try {
+    return await getCachedScriptBank(rootFolderId, apiKey);
+  } catch (err) {
+    const detail =
+      err instanceof Error ? err.message : "Kesalahan jaringan Google Drive API.";
+    return {
+      status: "error",
+      message: `Gagal menyinkronkan Bank Naskah dari Google Drive: ${detail}`,
+      scripts: [],
+      categories: defaultCategories,
+      fetchedAt: null,
+    };
+  }
 }

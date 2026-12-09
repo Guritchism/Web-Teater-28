@@ -182,28 +182,19 @@ async function fetchYouTubePlaylistsUncached(
     };
   }
 
-  try {
-    // 1. Ambil metadata judul tiap playlist
-    const playlistTitleMap = new Map<string, string>();
-    const metaUrl = new URL("https://www.googleapis.com/youtube/v3/playlists");
-    metaUrl.searchParams.set("part", "snippet");
-    metaUrl.searchParams.set("id", playlistIds.join(","));
-    metaUrl.searchParams.set("maxResults", "50");
-    metaUrl.searchParams.set("key", apiKey);
+  const playlistTitleMap = new Map<string, string>();
+  const metaUrl = new URL("https://www.googleapis.com/youtube/v3/playlists");
+  metaUrl.searchParams.set("part", "snippet");
+  metaUrl.searchParams.set("id", playlistIds.join(","));
+  metaUrl.searchParams.set("maxResults", "50");
+  metaUrl.searchParams.set("key", apiKey);
 
-    const metaRes = await fetch(metaUrl.toString(), { cache: "no-store" });
-    const metaJson = (await metaRes.json()) as YouTubePlaylistsApiResponse;
+  const metaRes = await fetch(metaUrl.toString(), { cache: "no-store" });
+  const metaJson = (await metaRes.json()) as YouTubePlaylistsApiResponse;
 
-    if (!metaRes.ok) {
-      const apiErr = metaJson.error?.message ?? `HTTP ${metaRes.status}`;
-      return {
-        status: "error",
-        message: `Gagal memuat metadata playlist YouTube (${apiErr}).`,
-        videos: [],
-        playlists: [],
-        fetchedAt: null,
-      };
-    }
+  if (!metaRes.ok) {
+    throw new Error(metaJson.error?.message ?? `HTTP ${metaRes.status}`);
+  }
 
     for (const item of metaJson.items ?? []) {
       if (item.id && item.snippet?.title) {
@@ -323,26 +314,16 @@ async function fetchYouTubePlaylistsUncached(
       };
     });
 
-    return {
-      status: "ok",
-      message:
-        allVideos.length === 0
-          ? "Playlist YouTube berhasil terhubung, namun belum memiliki video publik."
-          : null,
-      videos: allVideos,
-      playlists,
-      fetchedAt: new Date().toISOString(),
-    };
-  } catch (err) {
-    const detail = err instanceof Error ? err.message : "Kesalahan jaringan YouTube API.";
-    return {
-      status: "error",
-      message: `Gagal menarik data video YouTube: ${detail}`,
-      videos: [],
-      playlists: [],
-      fetchedAt: null,
-    };
-  }
+  return {
+    status: "ok",
+    message:
+      allVideos.length === 0
+        ? "Playlist YouTube berhasil terhubung, namun belum memiliki video publik."
+        : null,
+    videos: allVideos,
+    playlists,
+    fetchedAt: new Date().toISOString(),
+  };
 }
 
 const getCachedYouTubePlaylists = unstable_cache(
@@ -350,14 +331,14 @@ const getCachedYouTubePlaylists = unstable_cache(
   ["youtube-playlists-feed-v2"],
   {
     tags: [YOUTUBE_CACHE_TAG],
-    revalidate: 3600,
+    revalidate: 86400,
   }
 );
 
 /**
  * Mengambil daftar video pementasan dari playlist resmi UKM Teater 28.
  * - Prioritas Playlist ID: `overridePlaylistIds` -> `app_settings.youtube_playlist_ids` -> `YOUTUBE_PLAYLIST_IDS` (.env)
- * - Di-cache 1 jam dengan tag `'youtube-playlists'` agar bisa direvalidasi dari `/admin`.
+ * - Di-cache 24 jam dengan tag `'youtube-playlists'` (diperbarui otomatis harian atau manual dari `/admin`).
  * - Fallback aman bila `YOUTUBE_API_KEY` belum diset di `.env.local`.
  */
 export async function getYouTubePlaylistVideos(
@@ -408,5 +389,17 @@ export async function getYouTubePlaylistVideos(
     };
   }
 
-  return getCachedYouTubePlaylists(cleanIds.join(","), apiKey);
+  try {
+    return await getCachedYouTubePlaylists(cleanIds.join(","), apiKey);
+  } catch (err) {
+    const detail =
+      err instanceof Error ? err.message : "Kesalahan jaringan YouTube API.";
+    return {
+      status: "error",
+      message: `Gagal menarik data video YouTube: ${detail}`,
+      videos: [],
+      playlists: [],
+      fetchedAt: null,
+    };
+  }
 }
